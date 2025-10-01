@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>People Counting Data Report - 37주차</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #f9fafb;
+            color: #374151;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+        
+        .header {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            font-weight: bold;
+            color: #1f2937;
+            margin-bottom: 8px;
+        }
+        
+        .header-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .header-info {
+            color: #6b7280;
+            font-size: 14px;
+        }
+        
+        .temp-info {
+            text-align: right;
+            font-size: 12px;
+            color: #6b7280;
+        }
+        
+        .temp-up { color: #dc2626; }
+        .temp-down { color: #2563eb; }
+        
+        /* 1. 숫자데이터 섹션 */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        
+        .kpi-card {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            padding: 20px;
+            text-align: center;
+        }
+        
+        .kpi-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #1f2937;
+            margin-bottom: 4px;
+        }
+        
+        .kpi-label {
+            font-size: 12px;
+            color: #6b7280;
+            margin-bottom: 8px;
+        }
+        
+        .kpi-change {
+            font-size: 11px;
+            font-weight: 600;
+        }
+        
+        .kpi-change.positive { color: #059669; }
+        .kpi-change.negative { color: #dc2626; }
+        
+        /* 2. 그래프 섹션 */
+        .section {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+        
+        .section h3 {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1f2937;
+            margin-bottom: 16px;
+        }
+        
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 24px;
+        }
+        
+        .chart-container {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            padding: 24px;
+        }
+        
+        .chart-title {
+            font-size: 16px;
+            font-weight: 600;
+            text-align: center;
+            margin-bottom: 16px;
+        }
+        
+        .chart-wrapper {
+            position: relative;
+            height: 300px;
+        }
+        
+        /* 개선된 테이블 스타일 */
+        .table-container {
+            overflow-x: auto;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            background: white;
+            margin: 16px 0;
+        }
+        
+        .table-container table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            border-radius: 12px;
+            overflow: hidden;
+            min-width: 1000px;
+        }
+        
+        .table-container th, .table-container td {
+            padding: 14px 10px;
+            text-align: center;
+            border: 1px solid #e5e7eb;
+            font-weight: 500;
+        }
+        
+        .table-container th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-weight: 700;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border: none;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        
+        .table-container .shop-name {
+            text-align: left !important;
+            font-weight: 600;
+            min-width: 140px;
+            background: #f8fafc;
+            color: #1f2937;
+            font-size: 14px;
+            position: sticky;
+            left: 0;
+            z-index: 5;
+        }
+        
+        .table-container .week37-bg { 
+            background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+            color: #1e40af;
+        }
+        .table-container .week36-bg { 
+            background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+            color: #374151;
+        }
+        .table-container .week37-2024-bg { 
+            background: linear-gradient(135deg, #fed7aa 0%, #fdba74 100%);
+            color: #9a3412;
+        }
+        .table-container .change-bg { 
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+            color: #065f46;
+        }
+        .table-container .change-2024-bg { 
+            background: linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 100%);
+            color: #6b21a8;
+        }
+        
+        .table-container .avg-row { 
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%) !important; 
+            font-weight: 700;
+            color: #92400e;
+            border-top: 3px solid #f59e0b;
+        }
+        
+        .table-container .avg-row .shop-name {
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+            color: #92400e;
+            font-weight: 700;
+        }
+        
+        .table-container .text-blue { 
+            color: #1d4ed8; 
+            font-weight: 700; 
+            font-size: 14px;
+        }
+        .table-container .text-red { 
+            color: #dc2626; 
+            font-weight: 700; 
+            font-size: 14px;
+        }
+        .table-container .text-gray { 
+            color: #6b7280; 
+            font-weight: 600;
+            font-size: 14px;
+        }
+        
+        /* 매장별 행 스타일링 */
+        .table-container tbody tr:nth-child(odd) {
+            background: #fafafa;
+        }
+        
+        .table-container tbody tr:nth-child(even) {
+            background: white;
+        }
+        
+        .table-container tbody tr:hover {
+            background: #f0f9ff;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            transition: all 0.2s ease;
+        }
+        
+        /* 숫자 포맷팅 */
+        .table-container td:not(.shop-name) {
+            font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace;
+            font-size: 13px;
+        }
+
+        @media (max-width: 768px) {
+            .container { padding: 16px; }
+            .charts-grid { grid-template-columns: 1fr; }
+            .header-content { flex-direction: column; align-items: flex-start; }
+            .temp-info { text-align: left; margin-top: 8px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 헤더 -->
+        <div class="header">
+            <h1>📊 People Counting Data Report</h1>
+            <div class="header-content">
+                <div class="header-info">37주차 (25.09.08~14) vs 36주차 (25.09.02~08) vs 24년 37주차 (24.09.08~14)</div>
+                <div class="temp-info">
+                    <div>평균기온 (전주대비): 20.5°C <span class="temp-down">(-0.5°C)</span></div>
+                    <div>평균기온 (전년대비): 20.5°C <span class="text-gray">(0.0°C)</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 1. 숫자데이터 -->
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <div class="kpi-label">평균 입객수</div>
+                <div class="kpi-value">522명</div>
+                <div class="kpi-change negative">전년대비 -18.3%</div>
+                <div class="kpi-change negative">전주대비 -2.4%</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">평균 매출액</div>
+                <div class="kpi-value">9,579천원</div>
+                <div class="kpi-change negative">전년대비 -47.2%</div>
+                <div class="kpi-change positive">전주대비 +18.8%</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">평균 결제건수</div>
+                <div class="kpi-value">92건</div>
+                <div class="kpi-change negative">전년대비 -40.3%</div>
+                <div class="kpi-change negative">전주대비 -1.1%</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">평균 전환율</div>
+                <div class="kpi-value">17.6%</div>
+                <div class="kpi-change negative">전년대비 -6.6%p</div>
+                <div class="kpi-change positive">전주대비 +0.1%p</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">평균 객단가</div>
+                <div class="kpi-value">104,114원</div>
+                <div class="kpi-change negative">전년대비 -11.1%</div>
+                <div class="kpi-change positive">전주대비 +21.1%</div>
+            </div>
+        </div>
+
+        <!-- 매장별 분석자료 -->
+        <div class="section">
+            <h3>📈 매장별 분석자료</h3>
+            
+            <!-- 전주대비 분석자료 -->
+            <div style="margin-bottom: 24px;">
+                <h4 style="font-size: 16px; font-weight: 600; color: #1f2937; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid #e5e7eb;">
+                    📊 전주대비 (37주차 vs 36주차)
+                </h4>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th rowspan="2" class="shop-name">매장</th>
+                                <th colspan="5" class="week37-bg">37주차</th>
+                                <th colspan="5" class="week36-bg">36주차</th>
+                                <th colspan="5" class="change-bg">증감</th>
+                            </tr>
+                            <tr>
+                                <th class="week37-bg">입객수</th>
+                                <th class="week37-bg">결제건</th>
+                                <th class="week37-bg">전환율</th>
+                                <th class="week37-bg">객단가</th>
+                                <th class="week37-bg">매출</th>
+                                <th class="week36-bg">입객수</th>
+                                <th class="week36-bg">결제건</th>
+                                <th class="week36-bg">전환율</th>
+                                <th class="week36-bg">객단가</th>
+                                <th class="week36-bg">매출</th>
+                                <th class="change-bg">입객수</th>
+                                <th class="change-bg">결제건</th>
+                                <th class="change-bg">전환율</th>
+                                <th class="change-bg">객단가</th>
+                                <th class="change-bg">매출</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="shop-name">타임스퀘어영등포</td>
+                                <td>445</td><td>90</td><td>20.2%</td><td>109,928</td><td>9,894천원</td>
+                                <td>450</td><td>90</td><td>20.0%</td><td>102,861</td><td>9,258천원</td>
+                                <td class="text-red">↘1.1%</td><td class="text-gray">→0%</td><td class="text-blue">↗0.2%p</td><td class="text-blue">↗6.9%</td><td class="text-blue">↗6.9%</td>
+                            </tr>
+                            <tr style="background: #f9fafb;">
+                                <td class="shop-name">스타필드하남</td>
+                                <td>444</td><td>82</td><td>18.5%</td><td>85,295</td><td>6,994천원</td>
+                                <td>375</td><td>113</td><td>30.1%</td><td>59,043</td><td>6,672천원</td>
+                                <td class="text-blue">↗18.4%</td><td class="text-red">↘27.4%</td><td class="text-red">↘11.6%p</td><td class="text-blue">↗44.5%</td><td class="text-blue">↗4.8%</td>
+                            </tr>
+                            <tr>
+                                <td class="shop-name">스타필드수원</td>
+                                <td>691</td><td>83</td><td>12.0%</td><td>108,646</td><td>9,018천원</td>
+                                <td>870</td><td>86</td><td>9.9%</td><td>88,886</td><td>7,644천원</td>
+                                <td class="text-red">↘20.6%</td><td class="text-red">↘3.5%</td><td class="text-blue">↗2.1%p</td><td class="text-blue">↗22.2%</td><td class="text-blue">↗18.0%</td>
+                            </tr>
+                            <tr style="background: #f9fafb;">
+                                <td class="shop-name">스타필드고양</td>
+                                <td>510</td><td>113</td><td>22.2%</td><td>109,810</td><td>12,409천원</td>
+                                <td>445</td><td>86</td><td>19.3%</td><td>100,766</td><td>8,666천원</td>
+                                <td class="text-blue">↗14.6%</td><td class="text-blue">↗31.4%</td><td class="text-blue">↗2.9%p</td><td class="text-blue">↗9.0%</td><td class="text-blue">↗43.2%</td>
+                            </tr>
+                            <tr class="avg-row">
+                                <td class="shop-name">평균</td>
+                                <td>522</td><td>92</td><td>17.6%</td><td>104,114</td><td>9,579천원</td>
+                                <td>535</td><td>93</td><td>17.5%</td><td>85,972</td><td>8,060천원</td>
+                                <td class="text-red">↘2.4%</td><td class="text-red">↘1.1%</td><td class="text-blue">↗0.1%p</td><td class="text-blue">↗21.1%</td><td class="text-blue">↗18.8%</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 전년대비 분석자료 -->
+            <div style="margin-bottom: 24px;">
+                <h4 style="font-size: 16px; font-weight: 600; color: #1f2937; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid #e5e7eb;">
+                    📈 전년대비 (25년 37주차 vs 24년 37주차)
+                </h4>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th rowspan="2" class="shop-name">매장</th>
+                                <th colspan="5" class="week37-bg">25년 37주차</th>
+                                <th colspan="5" class="week37-2024-bg">24년 37주차</th>
+                                <th colspan="5" class="change-2024-bg">증감</th>
+                            </tr>
+                            <tr>
+                                <th class="week37-bg">입객수</th>
+                                <th class="week37-bg">결제건</th>
+                                <th class="week37-bg">전환율</th>
+                                <th class="week37-bg">객단가</th>
+                                <th class="week37-bg">매출</th>
+                                <th class="week37-2024-bg">입객수</th>
+                                <th class="week37-2024-bg">결제건</th>
+                                <th class="week37-2024-bg">전환율</th>
+                                <th class="week37-2024-bg">객단가</th>
+                                <th class="week37-2024-bg">매출</th>
+                                <th class="change-2024-bg">입객수</th>
+                                <th class="change-2024-bg">결제건</th>
+                                <th class="change-2024-bg">전환율</th>
+                                <th class="change-2024-bg">객단가</th>
+                                <th class="change-2024-bg">매출</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="shop-name">타임스퀘어영등포</td>
+                                <td>445</td><td>90</td><td>20.2%</td><td>109,928</td><td>9,894천원</td>
+                                <td>653</td><td>183</td><td>28.0%</td><td>135,601</td><td>24,815천원</td>
+                                <td class="text-red">↘31.9%</td><td class="text-red">↘50.8%</td><td class="text-red">↘7.8%p</td><td class="text-red">↘18.9%</td><td class="text-red">↘60.1%</td>
+                            </tr>
+                            <tr style="background: #f9fafb;">
+                                <td class="shop-name">스타필드하남</td>
+                                <td>444</td><td>82</td><td>18.5%</td><td>85,295</td><td>6,994천원</td>
+                                <td>0</td><td>117</td><td>0.0%</td><td>103,709</td><td>12,134천원</td>
+                                <td class="text-blue">↗∞%</td><td class="text-red">↘29.9%</td><td class="text-blue">↗18.5%p</td><td class="text-red">↘17.8%</td><td class="text-red">↘42.4%</td>
+                            </tr>
+                            <tr>
+                                <td class="shop-name">스타필드수원</td>
+                                <td>691</td><td>83</td><td>12.0%</td><td>108,646</td><td>9,018천원</td>
+                                <td>904</td><td>160</td><td>17.7%</td><td>106,045</td><td>16,967천원</td>
+                                <td class="text-red">↘23.6%</td><td class="text-red">↘48.1%</td><td class="text-red">↘5.7%p</td><td class="text-blue">↗2.5%</td><td class="text-red">↘46.8%</td>
+                            </tr>
+                            <tr style="background: #f9fafb;">
+                                <td class="shop-name">스타필드고양</td>
+                                <td>510</td><td>113</td><td>22.2%</td><td>109,810</td><td>12,409천원</td>
+                                <td>1000</td><td>159</td><td>15.9%</td><td>116,962</td><td>18,597천원</td>
+                                <td class="text-red">↘49.0%</td><td class="text-red">↘28.9%</td><td class="text-blue">↗6.3%p</td><td class="text-red">↘6.1%</td><td class="text-red">↘33.3%</td>
+                            </tr>
+                            <tr class="avg-row">
+                                <td class="shop-name">평균</td>
+                                <td>522</td><td>92</td><td>17.6%</td><td>104,114</td><td>9,579천원</td>
+                                <td>639</td><td>154</td><td>24.2%</td><td>117,145</td><td>18,128천원</td>
+                                <td class="text-red">↘18.3%</td><td class="text-red">↘40.3%</td><td class="text-red">↘6.6%p</td><td class="text-red">↘11.1%</td><td class="text-red">↘47.2%</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. 그래프 -->
+        <div class="section">
+            <h3>📊 그래프</h3>
+            <div class="charts-grid">
+                <!-- 입객수 차트 -->
+                <div class="chart-container">
+                    <div class="chart-title">주간 입객데이터</div>
+                    <div class="chart-wrapper">
+                        <canvas id="footfallChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- 매출 차트 -->
+                <div class="chart-container">
+                    <div class="chart-title">주간 매출데이터</div>
+                    <div class="chart-wrapper">
+                        <canvas id="salesChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- 기온 차트 -->
+                <div class="chart-container">
+                    <div class="chart-title">주간 기온</div>
+                    <div class="chart-wrapper">
+                        <canvas id="tempChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 아이템별 분석 -->
+        <div class="section">
+            <h3>🛍️ 아이템별 분석</h3>
+            
+            <!-- 전주대비 아이템 분석 -->
+            <div style="margin-bottom: 24px;">
+                <h4 style="font-size: 16px; font-weight: 600; color: #1f2937; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid #e5e7eb;">
+                    📊 전주대비 아이템 증감 (37주차 vs 36주차)
+                </h4>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 20px;">
+                    <!-- 증가 TOP 5 -->
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px;">
+                        <h5 style="font-size: 14px; font-weight: 600; margin-bottom: 12px; color: #059669;">📈 증가 TOP 5</h5>
+                        <div style="display: flex; flex-direction: column; gap: 8px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: white; border-radius: 6px; border-left: 4px solid #10b981;">
+                                <span style="font-weight: 500; color: #374151;">윈드브레이커</span>
+                                <div style="text-align: right;">
+                                    <div style="font-weight: 600; color: #059669; font-size: 14px;">+114.0%</div>
+                                    <div style="font-size: 12px; color: #6b7280;">+3,516천원</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: white; border-radius: 6px; border-left: 4px solid #10b981;">
+                                <span style="font-weight: 500; color: #374151;">신발(운동화)</span>
+                                <div style="text-align: right;">
+                                    <div style="font-weight: 600; color: #059669; font-size: 14px;">+13.1%</div>
+                                    <div style="font-size: 12px; color: #6b7280;">+1,149천원</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: white; border-radius: 6px; border-left: 4px solid #10b981;">
+                                <span style="font-weight: 500; color: #374151;">다운점퍼</span>
+                                <div style="text-align: right;">
+                                    <div style="font-weight: 600; color: #059669; font-size: 14px;">신상품</div>
+                                    <div style="font-size: 12px; color: #6b7280;">+1,006천원</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: white; border-radius: 6px; border-left: 4px solid #10b981;">
+                                <span style="font-weight: 500; color: #374151;">패딩</span>
+                                <div style="text-align: right;">
+                                    <div style="font-weight: 600; color: #059669; font-size: 14px;">신상품</div>
+                                    <div style="font-size: 12px; color: #6b7280;">+906천원</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: white; border-radius: 6px; border-left: 4px solid #10b981;">
+                                <span style="font-weight: 500; color: #374151;">백팩</span>
+                                <div style="text-align: right;">
+                                    <div style="font-weight: 600; color: #059669; font-size: 14px;">+25.7%</div>
+                                    <div style="font-size: 12px; color: #6b7280;">+534천원</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 감소 TOP 5 -->
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px;">
+                        <h5 style="font-size: 14px; font-weight: 600; margin-bottom: 12px; color: #dc2626;">📉 감소 TOP 5</h5>
+                        <div style="display: flex; flex-direction: column; gap: 8px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: white; border-radius: 6px; border-left: 4px solid #ef4444;">
+                                <span style="font-weight: 500; color: #374151;">반팔카라티셔츠</span>
+                                <div style="text-align: right;">
+                                    <div style="font-weight: 600; color: #dc2626; font-size: 14px;">-49.1%</div>
+                                    <div style="font-size: 12px; color: #6b7280;">-655천원</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: white; border-radius: 6px; border-left: 4px solid #ef4444;">
+                                <span style="font-weight: 500; color: #374151;">반바지</span>
+                                <div style="text-align: right;">
+                                    <div style="font-weight: 600; color: #dc2626; font-size: 14px;">-66.9%</div>
+                                    <div style="font-size: 12px; color: #6b7280;">-525천원</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: white; border-radius: 6px; border-left: 4px solid #ef4444;">
+                                <span style="font-weight: 500; color: #374151;">스윔웨어 상의</span>
+                                <div style="text-align: right;">
+                                    <div style="font-weight: 600; color: #dc2626; font-size: 14px;">-79.8%</div>
+                                    <div style="font-size: 12px; color: #6b7280;">-519천원</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: white; border-radius: 6px; border-left: 4px solid #ef4444;">
+                                <span style="font-weight: 500; color: #374151;">원피스</span>
+                                <div style="text-align: right;">
+                                    <div style="font-weight: 600; color: #dc2626; font-size: 14px;">-100.0%</div>
+                                    <div style="font-size: 12px; color: #6b7280;">-417천원</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: white; border-radius: 6px; border-left: 4px solid #ef4444;">
+                                <span style="font-weight: 500; color: #374151;">반팔티셔츠</span>
+                                <div style="text-align: right;">
+                                    <div style="font-weight: 600; color: #dc2626; font-size: 14px;">-15.4%</div>
+                                    <div style="font-size: 12px; color: #6b7280;">-326천원</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 전년대비 아이템 분석 -->
+            <div style="margin-bottom: 24px;">
+                <h4 style="font-size: 16px; font-weight: 600; color: #1f2937; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid #e5e7eb;">
+                    📈 전년대비 아이템 증감 (25년 37주차 vs 24년 37주차)
+                </h4>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 20px;">
+                    <!-- 증가 TOP 5 -->
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px;">
+                        <h5 style="font-size: 14px; font-weight: 600; margin-bottom: 12px; color: #059669;">📈 증가 TOP 5</h5>
+                        <div style="display: flex; flex-direction: column; gap: 8px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: white; border-radius: 6px; border-left: 4px solid #10b981;">
+                                <span style="font-weight: 500; color: #374151;">신발(운동화)</span>
+                                <div style="text-align: right;">
+                                    <div style="font-weight: 600; color: #059669; font-size: 14px;">+318.3%</div>
+                                    <div style="font-size: 12px; color: #6b7280;">+7,571천원</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: white; border-radius: 6px; border-left: 4px solid #10b981;">
+                                <span style="font-weight: 500; color: #374151;">윈드브레이커</span>
+                                <div style="text-align: right;">
+                                    <div style="font-weight: 600; color: #059669; font-size: 14px;">+202.8%</div>
+                                    <div style="font-size: 12px; color: #6b7280;">+4,421천원</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: white; border-radius: 6px; border-left: 4px solid #10b981;">
+                                <span style="font-weight: 500; color: #374151;">트레이닝 상의</span>
+                                <div style="text-align: right;">
+                                    <div style="font-weight: 600; color: #059669; font-size: 14px;">+182.2%</div>
+                                    <div style="font-size: 12px; color: #6b7280;">+2,892천원</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: white; border-radius: 6px; border-left: 4px solid #10b981;">
+                                <span style="font-weight: 500; color: #374151;">백팩</span>
+                                <div style="text-align: right;">
+                                    <div style="font-weight: 600; color: #059669; font-size: 14px;">+484.1%</div>
+                                    <div style="font-size: 12px; color: #6b7280;">+2,163천원</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: white; border-radius: 6px; border-left: 4px solid #10b981;">
+                                <span style="font-weight: 500; color: #374151;">트레이닝 하의</span>
+                                <div style="text-align: right;">
+                                    <div style="font-weight: 600; color: #059669; font-size: 14px;">+146.1%</div>
+                                    <div style="font-size: 12px; color: #6b7280;">+1,539천원</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 감소 TOP 5 -->
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px;">
+                        <h5 style="font-size: 14px; font-weight: 600; margin-bottom: 12px; color: #dc2626;">📉 감소 TOP 5</h5>
+                        <div style="display: flex; flex-direction: column; gap: 8px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: white; border-radius: 6px; border-left: 4px solid #ef4444;">
+                                <span style="font-weight: 500; color: #374151;">가방</span>
+                                <div style="text-align: right;">
+                                    <div style="font-weight: 600; color: #dc2626; font-size: 14px;">0.0%</div>
+                                    <div style="font-size: 12px; color: #6b7280;">0천원</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: white; border-radius: 6px; border-left: 4px solid #ef4444;">
+                                <span style="font-weight: 500; color: #374151;">기타소품류</span>
+                                <div style="text-align: right;">
+                                    <div style="font-weight: 600; color: #dc2626; font-size: 14px;">0.0%</div>
+                                    <div style="font-size: 12px; color: #6b7280;">0천원</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: white; border-radius: 6px; border-left: 4px solid #ef4444;">
+                                <span style="font-weight: 500; color: #374151;">넥게이터</span>
+                                <div style="text-align: right;">
+                                    <div style="font-weight: 600; color: #dc2626; font-size: 14px;">0.0%</div>
+                                    <div style="font-size: 12px; color: #6b7280;">0천원</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: white; border-radius: 6px; border-left: 4px solid #ef4444;">
+                                <span style="font-weight: 500; color: #374151;">니트</span>
+                                <div style="text-align: right;">
+                                    <div style="font-weight: 600; color: #dc2626; font-size: 14px;">0.0%</div>
+                                    <div style="font-size: 12px; color: #6b7280;">0천원</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: white; border-radius: 6px; border-left: 4px solid #ef4444;">
+                                <span style="font-weight: 500; color: #374151;">다운베스트</span>
+                                <div style="text-align: right;">
+                                    <div style="font-weight: 600; color: #dc2626; font-size: 14px;">0.0%</div>
+                                    <div style="font-size: 12px; color: #6b7280;">0천원</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 스타일별 분석 -->
+        <div class="section">
+            <h3>🏆 스타일별 분석</h3>
+            
+            <!-- 37주차 판매베스트 -->
+            <div style="margin-bottom: 24px;">
+                <h4 style="font-size: 16px; font-weight: 600; color: #1f2937; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid #e5e7eb;">
+                    🥇 25년 37주차 판매베스트 TOP 10
+                </h4>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>순위</th>
+                                <th>스타일코드</th>
+                                <th>스타일명</th>
+                                <th>소비자가</th>
+                                <th>판매금액</th>
+                                <th>전주판매금액</th>
+                                <th>전주대비증감액</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>1</td>
+                                <td>DXSH3111N</td>
+                                <td>[CO]브릭</td>
+                                <td>109,000원</td>
+                                <td>2,388천원</td>
+                                <td>1,714천원</td>
+                                <td class="text-blue">+674천원</td>
+                            </tr>
+                            <tr style="background: #f9fafb;">
+                                <td>2</td>
+                                <td>DXSH4111N</td>
+                                <td>[CO]버킷 마운틴 LT</td>
+                                <td>109,000원</td>
+                                <td>1,499천원</td>
+                                <td>961천원</td>
+                                <td class="text-blue">+538천원</td>
+                            </tr>
+                            <tr>
+                                <td>3</td>
+                                <td>DXSH2111N</td>
+                                <td>[CO]조거 플렉스</td>
+                                <td>109,000원</td>
+                                <td>1,282천원</td>
+                                <td>1,833천원</td>
+                                <td class="text-red">-551천원</td>
+                            </tr>
+                            <tr style="background: #f9fafb;">
+                                <td>4</td>
+                                <td>DXSH7244N</td>
+                                <td>웨이브 샌디</td>
+                                <td>109,000원</td>
+                                <td>1,191천원</td>
+                                <td>317천원</td>
+                                <td class="text-blue">+874천원</td>
+                            </tr>
+                            <tr>
+                                <td>5</td>
+                                <td>DWWJ36054</td>
+                                <td>여성 베르텍스 자켓</td>
+                                <td>189,000원</td>
+                                <td>1,114천원</td>
+                                <td>189천원</td>
+                                <td class="text-blue">+925천원</td>
+                            </tr>
+                            <tr style="background: #f9fafb;">
+                                <td>6</td>
+                                <td>DMWJ33054</td>
+                                <td>남성 베르텍스 반슬리 자켓</td>
+                                <td>199,000원</td>
+                                <td>786천원</td>
+                                <td>985천원</td>
+                                <td class="text-red">-199천원</td>
+                            </tr>
+                            <tr>
+                                <td>7</td>
+                                <td>DWTR42054</td>
+                                <td>여성 내추럴 우븐 트레이닝 아노락</td>
+                                <td>129,000원</td>
+                                <td>774천원</td>
+                                <td>377천원</td>
+                                <td class="text-blue">+397천원</td>
+                            </tr>
+                            <tr style="background: #f9fafb;">
+                                <td>8</td>
+                                <td>DMWJ35054</td>
+                                <td>남성 베르텍스 자켓</td>
+                                <td>189,000원</td>
+                                <td>746천원</td>
+                                <td>0천원</td>
+                                <td class="text-blue">+746천원</td>
+                            </tr>
+                            <tr>
+                                <td>9</td>
+                                <td>DWWJ43054</td>
+                                <td>여성 베르텍스 크롭 자켓</td>
+                                <td>179,000원</td>
+                                <td>716천원</td>
+                                <td>358천원</td>
+                                <td class="text-blue">+358천원</td>
+                            </tr>
+                            <tr style="background: #f9fafb;">
+                                <td>10</td>
+                                <td>DWTP42054</td>
+                                <td>여성 내추럴 우븐 트레이닝 스커트</td>
+                                <td>119,000원</td>
+                                <td>714천원</td>
+                                <td>228천원</td>
+                                <td class="text-blue">+486천원</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 36주차 판매베스트 -->
+            <div style="margin-bottom: 24px;">
+                <h4 style="font-size: 16px; font-weight: 600; color: #1f2937; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid #e5e7eb;">
+                    🥈 25년 36주차 판매베스트 TOP 10
+                </h4>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>순위</th>
+                                <th>스타일코드</th>
+                                <th>스타일명</th>
+                                <th>소비자가</th>
+                                <th>판매금액</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>1</td>
+                                <td>DXSH2111N</td>
+                                <td>[CO]조거 플렉스</td>
+                                <td>109,000원</td>
+                                <td>1,833천원</td>
+                            </tr>
+                            <tr style="background: #f9fafb;">
+                                <td>2</td>
+                                <td>DXSH3111N</td>
+                                <td>[CO]브릭</td>
+                                <td>109,000원</td>
+                                <td>1,714천원</td>
+                            </tr>
+                            <tr>
+                                <td>3</td>
+                                <td>DXSH4115N</td>
+                                <td>버킷 마운틴 LT</td>
+                                <td>109,000원</td>
+                                <td>1,407천원</td>
+                            </tr>
+                            <tr style="background: #f9fafb;">
+                                <td>4</td>
+                                <td>DMWJ33054</td>
+                                <td>남성 베르텍스 반슬리 자켓</td>
+                                <td>199,000원</td>
+                                <td>985천원</td>
+                            </tr>
+                            <tr>
+                                <td>5</td>
+                                <td>DXSH4111N</td>
+                                <td>[CO]버킷 마운틴 LT</td>
+                                <td>109,000원</td>
+                                <td>961천원</td>
+                            </tr>
+                            <tr style="background: #f9fafb;">
+                                <td>6</td>
+                                <td>DXBK0024N</td>
+                                <td>라이크 에어 퀀텀 백팩</td>
+                                <td>169,000원</td>
+                                <td>646천원</td>
+                            </tr>
+                            <tr>
+                                <td>7</td>
+                                <td>DMTR33054</td>
+                                <td>남성 에센셜 우븐 트레이닝 자켓</td>
+                                <td>159,000원</td>
+                                <td>623천원</td>
+                            </tr>
+                            <tr style="background: #f9fafb;">
+                                <td>8</td>
+                                <td>DWTR44054</td>
+                                <td>여성 에센셜 우븐 트레이닝 자켓</td>
+                                <td>139,000원</td>
+                                <td>544천원</td>
+                            </tr>
+                            <tr>
+                                <td>9</td>
+                                <td>DWTP92053</td>
+                                <td>프레시벤트 여성 폴튼 경량 스커트</td>
+                                <td>119,000원</td>
+                                <td>471천원</td>
+                            </tr>
+                            <tr style="background: #f9fafb;">
+                                <td>10</td>
+                                <td>DMTP33054</td>
+                                <td>남성 에센셜 우븐 트레이닝 조거팬츠</td>
+                                <td>119,000원</td>
+                                <td>464천원</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 24년 37주차 판매베스트 -->
+            <div style="margin-bottom: 24px;">
+                <h4 style="font-size: 16px; font-weight: 600; color: #1f2937; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid #e5e7eb;">
+                    🥉 24년 37주차 판매베스트 TOP 10
+                </h4>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>순위</th>
+                                <th>스타일코드</th>
+                                <th>스타일명</th>
+                                <th>소비자가</th>
+                                <th>판매금액</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>1</td>
+                                <td>DXSH7244N</td>
+                                <td>웨이브 샌디</td>
+                                <td>109,000원</td>
+                                <td>537천원</td>
+                            </tr>
+                            <tr style="background: #f9fafb;">
+                                <td>2</td>
+                                <td>DWTP42054</td>
+                                <td>여성 내추럴 우븐 트레이닝 스커트</td>
+                                <td>119,000원</td>
+                                <td>476천원</td>
+                            </tr>
+                            <tr>
+                                <td>3</td>
+                                <td>DXSH4111N</td>
+                                <td>[CO]버킷 마운틴 LT</td>
+                                <td>109,000원</td>
+                                <td>436천원</td>
+                            </tr>
+                            <tr style="background: #f9fafb;">
+                                <td>4</td>
+                                <td>DXSH3111N</td>
+                                <td>[CO]브릭</td>
+                                <td>109,000원</td>
+                                <td>426천원</td>
+                            </tr>
+                            <tr>
+                                <td>5</td>
+                                <td>DXTR27054</td>
+                                <td>소로나웜 에센셜 트레이닝 자켓</td>
+                                <td>139,000원</td>
+                                <td>417천원</td>
+                            </tr>
+                            <tr style="background: #f9fafb;">
+                                <td>6</td>
+                                <td>DMWJ33054</td>
+                                <td>남성 베르텍스 반슬리 자켓</td>
+                                <td>199,000원</td>
+                                <td>398천원</td>
+                            </tr>
+                            <tr>
+                                <td>7</td>
+                                <td>DWWJ36054</td>
+                                <td>여성 베르텍스 자켓</td>
+                                <td>189,000원</td>
+                                <td>368천원</td>
+                            </tr>
+                            <tr style="background: #f9fafb;">
+                                <td>8</td>
+                                <td>DWWJ43054</td>
+                                <td>여성 베르텍스 크롭 자켓</td>
+                                <td>179,000원</td>
+                                <td>358천원</td>
+                            </tr>
+                            <tr>
+                                <td>9</td>
+                                <td>DXSH2111N</td>
+                                <td>[CO]조거 플렉스</td>
+                                <td>109,000원</td>
+                                <td>321천원</td>
+                            </tr>
+                            <tr style="background: #f9fafb;">
+                                <td>10</td>
+                                <td>DXBK0035N</td>
+                                <td>라이크 에어 플로 백팩</td>
+                                <td>169,000원</td>
+                                <td>318천원</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 전체적인 입객 매출 분석자료 요약글 -->
+        <div class="section">
+            <h3>📊 전체적인 입객 매출 분석자료 요약</h3>
+            <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 12px; padding: 24px; color: white;">
+                <div style="background: rgba(255, 255, 255, 0.95); border-radius: 8px; padding: 20px; color: #1f2937;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
+                        <div>
+                            <h5 style="font-size: 14px; font-weight: 600; margin-bottom: 8px; color: #1f2937;">📈 전주대비 주요 특징</h5>
+                            <ul style="font-size: 13px; color: #6b7280; line-height: 1.5; margin: 0; padding-left: 16px;">
+                                <li>고양점 매출 43.2% 대폭 증가로 최고 성과</li>
+                                <li>하남점 입객수 18.4% 증가로 유일한 입객 증가</li>
+                                <li>윈드브레이커 114% 급증으로 아이템별 최고 성과</li>
+                                <li>전체적으로 객단가 상승으로 매출 증가 견인</li>
+                            </ul>
+                        </div>
+                        <div>
+                            <h5 style="font-size: 14px; font-weight: 600; margin-bottom: 8px; color: #1f2937;">📉 전년대비 주요 특징</h5>
+                            <ul style="font-size: 13px; color: #6b7280; line-height: 1.5; margin: 0; padding-left: 16px;">
+                                <li>신발(운동화) 318% 급증으로 전년 대비 최고 성과</li>
+                                <li>윈드브레이커, 트레이닝 상의 등 아웃도어 아이템 강세</li>
+                                <li>고양점이 가장 큰 타격 (-49% 입객, -33% 매출)</li>
+                                <li>전반적 매출 하락에도 특정 아이템은 급성장</li>
+                            </ul>
+                        </div>
+                        <div style="grid-column: 1 / -1;">
+                            <h5 style="font-size: 14px; font-weight: 600; margin-bottom: 8px; color: #1f2937;">🎯 종합 분석 및 시사점</h5>
+                            <p style="font-size: 13px; color: #6b7280; line-height: 1.5; margin: 0;">
+                                <strong>긍정적 요인:</strong> 전주 대비 매출 18.8% 증가, 신발/윈드브레이커 등 핵심 아이템 급성장, 고양점의 강력한 성과<br>
+                                <strong>우려 요인:</strong> 전년 대비 전반적 매출 하락, 입객수 감소 지속, 여름 아이템(반바지, 스윔웨어) 급감<br>
+                                <strong>개선 방안:</strong> 아웃도어 아이템 마케팅 확대, 신발/윈드브레이커 재고 확보, 고객 유입 증대 방안 수립 필요
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 차트 데이터
+        const shopNames = ["타임스퀘어 영동포", "하남", "수원", "고양"];
+        const footfallData = {
+            "week37_2025": [445, 444, 691, 510], 
+            "week36_2025": [450, 375, 870, 445], 
+            "week37_2024": [653, 0, 904, 1000]
+        };
+        const salesData = {
+            "week37_2025": [9894, 6994, 9018, 12409], 
+            "week36_2025": [9258, 6672, 7644, 8666], 
+            "week37_2024": [24815, 12134, 16967, 18597]
+        };
+        const tempData = {
+            "weeks": ["35주차", "36주차", "37주차"], 
+            "temp2025": [27.0, 21.0, 20.5], 
+            "temp2024": [25.8, 26.2, 20.5]
+        };
+
+        console.log('Chart data loaded:', {
+            shopNames: shopNames,
+            footfallData: footfallData,
+            salesData: salesData,
+            tempData: tempData
+        });
+
+        // Chart.js 로딩 확인
+        if (typeof Chart === 'undefined') {
+            console.error('Chart.js가 로드되지 않았습니다!');
+            document.body.innerHTML += '<div style="color: red; padding: 20px;">Chart.js 로딩 오류</div>';
+        } else {
+            console.log('Chart.js 로드 완료:', Chart.version);
+        }
+
+        // 차트 초기화 함수
+        function initializeCharts() {
+            console.log('차트 초기화 시작...');
+            
+            try {
+                // 입객수 차트
+                const footfallCtx = document.getElementById('footfallChart');
+                if (!footfallCtx) {
+                    console.error('footfallChart canvas를 찾을 수 없습니다!');
+                    return;
+                }
+                
+                new Chart(footfallCtx.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: shopNames,
+                        datasets: [
+                            {
+                                label: '25년 37주차',
+                                data: footfallData.week37_2025,
+                                backgroundColor: 'rgba(59, 130, 246, 0.8)',
+                                borderColor: '#3b82f6',
+                                borderWidth: 2,
+                                borderRadius: 6,
+                                borderSkipped: false,
+                            },
+                            {
+                                label: '36주차',
+                                data: footfallData.week36_2025,
+                                backgroundColor: 'rgba(148, 163, 184, 0.8)',
+                                borderColor: '#94a3b8',
+                                borderWidth: 2,
+                                borderRadius: 6,
+                                borderSkipped: false,
+                            },
+                            {
+                                label: '24년 37주차',
+                                data: footfallData.week37_2024,
+                                backgroundColor: 'rgba(249, 115, 22, 0.8)',
+                                borderColor: '#f97316',
+                                borderWidth: 2,
+                                borderRadius: 6,
+                                borderSkipped: false,
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                                labels: {
+                                    usePointStyle: true,
+                                    padding: 20,
+                                    font: {
+                                        size: 12,
+                                        weight: '500'
+                                    }
+                                }
+                            },
+                            tooltip: {
+                                backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                                titleColor: '#fff',
+                                bodyColor: '#fff',
+                                borderColor: '#3b82f6',
+                                borderWidth: 1,
+                                cornerRadius: 8,
+                                callbacks: {
+                                    label: function(context) {
+                                        return context.dataset.label + ': ' + context.parsed.y.toLocaleString() + '명';
+                                    },
+                                    afterLabel: function(context) {
+                                        if (context.datasetIndex === 0) {
+                                            const current = context.parsed.y;
+                                            const lastYear = footfallData.week37_2024[context.dataIndex];
+                                            if (lastYear > 0) {
+                                                const change = Math.round(((current - lastYear) / lastYear) * 100);
+                                                return `전년대비: ${change > 0 ? '+' : ''}${change}%`;
+                                            }
+                                        }
+                                        return '';
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                grid: {
+                                    color: 'rgba(0, 0, 0, 0.1)',
+                                    drawBorder: false
+                                },
+                                ticks: {
+                                    font: {
+                                        size: 11
+                                    },
+                                    color: '#6b7280',
+                                    callback: function(value) {
+                                        return value.toLocaleString() + '명';
+                                    }
+                                }
+                            },
+                            x: {
+                                grid: {
+                                    display: false
+                                },
+                                ticks: {
+                                    font: {
+                                        size: 11
+                                    },
+                                    color: '#6b7280'
+                                }
+                            }
+                        }
+                    }
+                });
+
+                // 매출 차트
+                const salesCtx = document.getElementById('salesChart');
+                if (!salesCtx) {
+                    console.error('salesChart canvas를 찾을 수 없습니다!');
+                    return;
+                }
+                
+                new Chart(salesCtx.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: shopNames,
+                        datasets: [
+                            {
+                                label: '25년 37주차',
+                                data: salesData.week37_2025,
+                                backgroundColor: 'rgba(16, 185, 129, 0.8)',
+                                borderColor: '#10b981',
+                                borderWidth: 2,
+                                borderRadius: 6,
+                                borderSkipped: false,
+                            },
+                            {
+                                label: '36주차',
+                                data: salesData.week36_2025,
+                                backgroundColor: 'rgba(148, 163, 184, 0.8)',
+                                borderColor: '#94a3b8',
+                                borderWidth: 2,
+                                borderRadius: 6,
+                                borderSkipped: false,
+                            },
+                            {
+                                label: '24년 37주차',
+                                data: salesData.week37_2024,
+                                backgroundColor: 'rgba(249, 115, 22, 0.8)',
+                                borderColor: '#f97316',
+                                borderWidth: 2,
+                                borderRadius: 6,
+                                borderSkipped: false,
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                                labels: {
+                                    usePointStyle: true,
+                                    padding: 20,
+                                    font: {
+                                        size: 12,
+                                        weight: '500'
+                                    }
+                                }
+                            },
+                            tooltip: {
+                                backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                                titleColor: '#fff',
+                                bodyColor: '#fff',
+                                borderColor: '#10b981',
+                                borderWidth: 1,
+                                cornerRadius: 8,
+                                callbacks: {
+                                    label: function(context) {
+                                        return context.dataset.label + ': ' + context.parsed.y.toLocaleString() + '천원';
+                                    },
+                                    afterLabel: function(context) {
+                                        if (context.datasetIndex === 0) {
+                                            const current = context.parsed.y;
+                                            const lastYear = salesData.week37_2024[context.dataIndex];
+                                            if (lastYear > 0) {
+                                                const change = Math.round(((current - lastYear) / lastYear) * 100);
+                                                return `전년대비: ${change > 0 ? '+' : ''}${change}%`;
+                                            }
+                                        }
+                                        return '';
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                grid: {
+                                    color: 'rgba(0, 0, 0, 0.1)',
+                                    drawBorder: false
+                                },
+                                ticks: {
+                                    font: {
+                                        size: 11
+                                    },
+                                    color: '#6b7280',
+                                    callback: function(value) {
+                                        return value.toLocaleString() + '천원';
+                                    }
+                                }
+                            },
+                            x: {
+                                grid: {
+                                    display: false
+                                },
+                                ticks: {
+                                    font: {
+                                        size: 11
+                                    },
+                                    color: '#6b7280'
+                                }
+                            }
+                        }
+                    }
+                });
+
+                // 기온 차트
+                const tempCtx = document.getElementById('tempChart');
+                if (!tempCtx) {
+                    console.error('tempChart canvas를 찾을 수 없습니다!');
+                    return;
+                }
+                
+                new Chart(tempCtx.getContext('2d'), {
+                    type: 'line',
+                    data: {
+                        labels: tempData.weeks,
+                        datasets: [
+                            {
+                                label: '2025년',
+                                data: tempData.temp2025,
+                                borderColor: '#3b82f6',
+                                backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                                borderWidth: 3,
+                                pointRadius: 8,
+                                pointHoverRadius: 10,
+                                pointBackgroundColor: '#3b82f6',
+                                pointBorderColor: '#fff',
+                                pointBorderWidth: 2,
+                                fill: true,
+                                tension: 0.4
+                            },
+                            {
+                                label: '2024년',
+                                data: tempData.temp2024,
+                                borderColor: '#f97316',
+                                backgroundColor: 'rgba(249, 115, 22, 0.1)',
+                                borderWidth: 3,
+                                pointRadius: 8,
+                                pointHoverRadius: 10,
+                                pointBackgroundColor: '#f97316',
+                                pointBorderColor: '#fff',
+                                pointBorderWidth: 2,
+                                fill: true,
+                                tension: 0.4
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                                labels: {
+                                    usePointStyle: true,
+                                    padding: 20,
+                                    font: {
+                                        size: 12,
+                                        weight: '500'
+                                    }
+                                }
+                            },
+                            tooltip: {
+                                backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                                titleColor: '#fff',
+                                bodyColor: '#fff',
+                                borderColor: '#3b82f6',
+                                borderWidth: 1,
+                                cornerRadius: 8,
+                                callbacks: {
+                                    label: function(context) {
+                                        return context.dataset.label + ': ' + context.parsed.y.toFixed(1) + '°C';
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                min: 18,
+                                max: 28,
+                                grid: {
+                                    color: 'rgba(0, 0, 0, 0.1)',
+                                    drawBorder: false
+                                },
+                                ticks: {
+                                    font: {
+                                        size: 11
+                                    },
+                                    color: '#6b7280',
+                                    callback: function(value) {
+                                        return value.toFixed(1) + '°C';
+                                    }
+                                }
+                            },
+                            x: {
+                                grid: {
+                                    display: false
+                                },
+                                ticks: {
+                                    font: {
+                                        size: 11
+                                    },
+                                    color: '#6b7280'
+                                }
+                            }
+                        }
+                    }
+                });
+                
+                console.log('모든 차트 초기화 완료!');
+                
+            } catch (error) {
+                console.error('차트 초기화 중 오류 발생:', error);
+            }
+        }
+
+        // DOM 로드 완료 후 차트 초기화
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('DOM 로드 완료, 차트 초기화 시작...');
+            setTimeout(initializeCharts, 100);
+        });
+        
+        // Chart.js 로드 확인 후에도 초기화 시도
+        if (typeof Chart !== 'undefined') {
+            setTimeout(initializeCharts, 200);
+        }
+    </script>
+</body>
+</html>
