@@ -6,7 +6,6 @@ import plotly.graph_objects as go
 from datetime import datetime, timedelta
 import warnings
 import os
-from openai import OpenAI
 warnings.filterwarnings('ignore')
 
 # 페이지 설정
@@ -30,15 +29,11 @@ st.markdown("""
     /* 메인 헤더 */
     .main-header {
         font-size: 2.8rem;
-        color: #1a365d;
+        color: #000000;
         text-align: center;
         margin-bottom: 3rem;
         font-weight: 700;
         text-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
     }
     
     /* 섹션 헤더 */
@@ -170,6 +165,12 @@ st.markdown("""
         border-radius: 12px;
         margin: 2rem 0;
         box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
+    }
+    
+    /* 평균 행 핑크색 음영 */
+    .average-row {
+        background-color: #fce4ec !important;
+        font-weight: bold;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -617,22 +618,22 @@ def display_store_comparison_table(week_data, comparison_data, comparison_type):
             
             # 비교 계산
             current_sales = current_sales.merge(comparison_sales, on='SHOP_NM_SHORT', suffixes=('_현재', '_비교'))
-            current_sales['매출증감율'] = ((current_sales['TOTAL_SALES_현재'] - current_sales['TOTAL_SALES_비교']) / current_sales['TOTAL_SALES_비교'] * 100).fillna(0)
-            current_sales['입객증감율'] = ((current_sales['주간입객수_현재'] - current_sales['주간입객수_비교']) / current_sales['주간입객수_비교'] * 100).fillna(0)
-            current_sales['결제건증감율'] = ((current_sales['TOTAL_SALE_RECEIPTS_현재'] - current_sales['TOTAL_SALE_RECEIPTS_비교']) / current_sales['TOTAL_SALE_RECEIPTS_비교'] * 100).fillna(0)
+            current_sales['매출증감율'] = ((current_sales['TOTAL_SALES_현재'] - current_sales['TOTAL_SALES_비교']) / current_sales['TOTAL_SALES_비교'] * 100).fillna(0).round(0)
+            current_sales['입객증감율'] = ((current_sales['주간입객수_현재'] - current_sales['주간입객수_비교']) / current_sales['주간입객수_비교'] * 100).fillna(0).round(0)
+            current_sales['결제건증감율'] = ((current_sales['TOTAL_SALE_RECEIPTS_현재'] - current_sales['TOTAL_SALE_RECEIPTS_비교']) / current_sales['TOTAL_SALE_RECEIPTS_비교'] * 100).fillna(0).round(0)
             
             # 표시용 컬럼 정리 (천단위 콤마 적용)
             display_df = pd.DataFrame({
                 '매장명': current_sales['SHOP_NM_SHORT'],
                 '현재매출(천원)': (current_sales['TOTAL_SALES_현재'] / 1000).round(0).apply(lambda x: f"{x:,.0f}"),
                 '비교매출(천원)': (current_sales['TOTAL_SALES_비교'] / 1000).round(0).apply(lambda x: f"{x:,.0f}"),
-                '매출증감율(%)': current_sales['매출증감율'].round(1),
+                '매출증감율(%)': current_sales['매출증감율'].round(0).apply(lambda x: f"{x:,.0f}"),
                 '현재주간입객수': current_sales['주간입객수_현재'].round(0).apply(lambda x: f"{x:,.0f}"),
                 '비교주간입객수': current_sales['주간입객수_비교'].round(0).apply(lambda x: f"{x:,.0f}"),
-                '입객증감율(%)': current_sales['입객증감율'].round(1),
+                '입객증감율(%)': current_sales['입객증감율'].round(0).apply(lambda x: f"{x:,.0f}"),
                 '현재결제건수': current_sales['TOTAL_SALE_RECEIPTS_현재'].round(0).apply(lambda x: f"{x:,.0f}"),
                 '비교결제건수': current_sales['TOTAL_SALE_RECEIPTS_비교'].round(0).apply(lambda x: f"{x:,.0f}"),
-                '결제건증감율(%)': current_sales['결제건증감율'].round(1)
+                '결제건증감율(%)': current_sales['결제건증감율'].round(0).apply(lambda x: f"{x:,.0f}")
             })
         else:
             # 비교 데이터가 없는 경우
@@ -665,13 +666,13 @@ def display_store_comparison_table(week_data, comparison_data, comparison_type):
                 '매장명': ['평균'],
                 '현재매출(천원)': [f"{current_avg_sales/1000:,.0f}"],
                 '비교매출(천원)': [f"{prev_avg_sales/1000:,.0f}"],
-                '매출증감율(%)': [f"{sales_change_pct:+.1f}"],
+                '매출증감율(%)': [f"{sales_change_pct:+.0f}"],
                 '현재주간입객수': [f"{current_avg_footfall:,.0f}"],
                 '비교주간입객수': [f"{prev_avg_footfall:,.0f}"],
-                '입객증감율(%)': [f"{footfall_change_pct:+.1f}"],
+                '입객증감율(%)': [f"{footfall_change_pct:+.0f}"],
                 '현재결제건수': [f"{current_avg_receipts:,.0f}"],
                 '비교결제건수': [f"{prev_avg_receipts:,.0f}"],
-                '결제건증감율(%)': [f"{receipts_change_pct:+.1f}"]
+                '결제건증감율(%)': [f"{receipts_change_pct:+.0f}"]
             })
             
             # 원본 데이터와 평균 행 결합
@@ -692,9 +693,34 @@ def display_store_comparison_table(week_data, comparison_data, comparison_type):
             # 원본 데이터와 평균 행 결합
             display_df_with_avg = pd.concat([display_df, avg_row], ignore_index=True)
         
+        # 텍스트 요약 추가
+        if comparison_data and not comparison_data['sales'].empty:
+            # 평균 증감율 계산
+            avg_sales_change = current_sales['TOTAL_SALES_현재'].mean() - current_sales['TOTAL_SALES_비교'].mean()
+            avg_sales_change_pct = (avg_sales_change / current_sales['TOTAL_SALES_비교'].mean() * 100) if current_sales['TOTAL_SALES_비교'].mean() > 0 else 0
+            
+            avg_footfall_change = current_sales['주간입객수_현재'].mean() - current_sales['주간입객수_비교'].mean()
+            avg_footfall_change_pct = (avg_footfall_change / current_sales['주간입객수_비교'].mean() * 100) if current_sales['주간입객수_비교'].mean() > 0 else 0
+            
+            avg_receipts_change = current_sales['TOTAL_SALE_RECEIPTS_현재'].mean() - current_sales['TOTAL_SALE_RECEIPTS_비교'].mean()
+            avg_receipts_change_pct = (avg_receipts_change / current_sales['TOTAL_SALE_RECEIPTS_비교'].mean() * 100) if current_sales['TOTAL_SALE_RECEIPTS_비교'].mean() > 0 else 0
+            
+            # 요약 텍스트 생성
+            summary_text = f"**{comparison_type}대비 평균 매출 {avg_sales_change_pct:+.1f}%, 입객수 {avg_footfall_change_pct:+.1f}%, 결제건수 {avg_receipts_change_pct:+.1f}%**"
+            st.markdown(summary_text)
+            st.markdown("---")
+        
         # 테이블을 좌우로 꽉차게 표시
         st.markdown('<div class="data-table">', unsafe_allow_html=True)
-        st.dataframe(display_df_with_avg, use_container_width=True)
+        
+        # 평균 행에 핑크색 음영 적용을 위한 스타일링
+        def highlight_average_row(row):
+            if row['매장명'] == '평균':
+                return ['background-color: #fce4ec; font-weight: bold'] * len(row)
+            return [''] * len(row)
+        
+        styled_df = display_df_with_avg.style.apply(highlight_average_row, axis=1)
+        st.dataframe(styled_df, use_container_width=True)
         st.markdown('</div>', unsafe_allow_html=True)
         
     except Exception as e:
@@ -804,6 +830,18 @@ def display_footfall_comparison_chart(week_data, prev_week_data, last_year_data)
             for i, store_name in enumerate(df['매장'].unique()):
                 current_value = df[(df['매장'] == store_name) & (df['기간'] == '현재주차')]['입객수'].iloc[0] if not df[(df['매장'] == store_name) & (df['기간'] == '현재주차')].empty else 0
                 
+                # 현재 주차 입객수 표시 (현재주차 그래프 위에 표시)
+                fig.add_annotation(
+                    x=store_name,
+                    y=current_value + current_value * 0.1,
+                    text=f"입객수: {current_value:,.0f}",
+                    showarrow=False,
+                    font=dict(size=12, color="black"),
+                    bgcolor="rgba(255,255,255,0.9)",
+                    bordercolor="black",
+                    borderwidth=1
+                )
+                
                 # 전주 대비 증감율 (전주 막대 위에 표시)
                 if f"{store_name}_전주" in change_rates:
                     change_rate = change_rates[f"{store_name}_전주"]
@@ -814,10 +852,8 @@ def display_footfall_comparison_chart(week_data, prev_week_data, last_year_data)
                         y=prev_value + prev_value * 0.1,
                         text=f"전주대비<br>{change_rate:+.1f}%",
                         showarrow=False,
-                        font=dict(size=10, color=color),
-                        bgcolor="rgba(255,255,255,0.9)",
-                        bordercolor=color,
-                        borderwidth=1
+                        font=dict(size=12, color=color, family="Arial Black"),
+                        bgcolor="rgba(255,255,255,0.95)"
                     )
                 
                 # 전년 대비 증감율 (전년 막대 위에 표시)
@@ -830,23 +866,9 @@ def display_footfall_comparison_chart(week_data, prev_week_data, last_year_data)
                         y=last_year_value + last_year_value * 0.1,
                         text=f"전년대비<br>{change_rate:+.1f}%",
                         showarrow=False,
-                        font=dict(size=10, color=color),
-                        bgcolor="rgba(255,255,255,0.9)",
-                        bordercolor=color,
-                        borderwidth=1
+                        font=dict(size=12, color=color, family="Arial Black"),
+                        bgcolor="rgba(255,255,255,0.95)"
                     )
-                
-                # 현재 주차 입객수 표시 (그래프 최상단)
-                fig.add_annotation(
-                    x=store_name,
-                    y=current_value + current_value * 0.2,
-                    text=f"입객수: {current_value:,.0f}",
-                    showarrow=False,
-                    font=dict(size=12, color="black"),
-                    bgcolor="rgba(255,255,255,0.9)",
-                    bordercolor="black",
-                    borderwidth=1
-                )
             
             # 차트 스타일 개선
             fig.update_layout(
@@ -936,6 +958,18 @@ def display_sales_comparison_chart(week_data, prev_week_data, last_year_data):
             for i, store_name in enumerate(df['매장'].unique()):
                 current_value = df[(df['매장'] == store_name) & (df['기간'] == '현재주차')]['매출(천원)'].iloc[0] if not df[(df['매장'] == store_name) & (df['기간'] == '현재주차')].empty else 0
                 
+                # 현재 주차 매출 표시 (현재주차 그래프 위에 표시)
+                fig.add_annotation(
+                    x=store_name,
+                    y=current_value + current_value * 0.1,
+                    text=f"매출: {current_value:,.0f}천원",
+                    showarrow=False,
+                    font=dict(size=12, color="black"),
+                    bgcolor="rgba(255,255,255,0.9)",
+                    bordercolor="black",
+                    borderwidth=1
+                )
+                
                 # 전주 대비 증감율 (전주 막대 위에 표시)
                 if f"{store_name}_전주" in change_rates:
                     change_rate = change_rates[f"{store_name}_전주"]
@@ -946,10 +980,8 @@ def display_sales_comparison_chart(week_data, prev_week_data, last_year_data):
                         y=prev_value + prev_value * 0.1,
                         text=f"전주대비<br>{change_rate:+.1f}%",
                         showarrow=False,
-                        font=dict(size=10, color=color),
-                        bgcolor="rgba(255,255,255,0.9)",
-                        bordercolor=color,
-                        borderwidth=1
+                        font=dict(size=12, color=color, family="Arial Black"),
+                        bgcolor="rgba(255,255,255,0.95)"
                     )
                 
                 # 전년 대비 증감율 (전년 막대 위에 표시)
@@ -962,23 +994,9 @@ def display_sales_comparison_chart(week_data, prev_week_data, last_year_data):
                         y=last_year_value + last_year_value * 0.1,
                         text=f"전년대비<br>{change_rate:+.1f}%",
                         showarrow=False,
-                        font=dict(size=10, color=color),
-                        bgcolor="rgba(255,255,255,0.9)",
-                        bordercolor=color,
-                        borderwidth=1
+                        font=dict(size=12, color=color, family="Arial Black"),
+                        bgcolor="rgba(255,255,255,0.95)"
                     )
-                
-                # 현재 주차 매출 표시 (그래프 최상단)
-                fig.add_annotation(
-                    x=store_name,
-                    y=current_value + current_value * 0.2,
-                    text=f"매출: {current_value:,.0f}천원",
-                    showarrow=False,
-                    font=dict(size=12, color="black"),
-                    bgcolor="rgba(255,255,255,0.9)",
-                    bordercolor="black",
-                    borderwidth=1
-                )
             
             # 차트 스타일 개선
             fig.update_layout(
@@ -1117,11 +1135,24 @@ def display_temperature_comparison_chart(week_data, all_temperature_data):
                 )
             )
             
-            # 선 스타일 개선
+            # 선 스타일 개선 및 기온 값 표시
             fig.update_traces(
                 line=dict(width=4),
-                marker=dict(size=10)
+                marker=dict(size=10),
+                textposition="top center"
             )
+            
+            # 기온 값 표시를 위한 텍스트 추가
+            for trace in fig.data:
+                for i, (x, y) in enumerate(zip(trace.x, trace.y)):
+                    fig.add_annotation(
+                        x=x,
+                        y=y,
+                        text=f"{y:.1f}°C",
+                        showarrow=False,
+                        font=dict(size=10, color="black"),
+                        bgcolor="rgba(255,255,255,0.8)"
+                    )
             
             st.plotly_chart(fig, use_container_width=True)
             
@@ -1136,7 +1167,7 @@ def display_temperature_comparison_chart(week_data, all_temperature_data):
 
 def display_item_analysis(week_data, comparison_data, comparison_type):
     """아이템별 분석을 표시합니다."""
-    st.markdown(f'<div class="section-header">📦 아이템별 분석 - {comparison_type}대비</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="section-header">📦 아이템별 분석 - {comparison_type}대비 (차이금액 상위10)</div>', unsafe_allow_html=True)
     
     try:
         # 현재 데이터 (2025년)
@@ -1251,18 +1282,17 @@ def display_item_analysis(week_data, comparison_data, comparison_type):
                 '아이템': item_name,
                 '주간판매(합계)': f"{current_amount:,.0f}",
                 f'{comparison_type}판매(합계)': f"{comparison_amount:,.0f}",
-                '차이금액': difference,  # 숫자로 저장
+                '차이금액': f"{difference:,.0f}",
                 '증감율(%)': f"{change_rate:.1f}%"
             })
         
         # 판매증감액(차이금액) 기준으로 정렬하고 상위 10개 표시
         analysis_df = pd.DataFrame(analysis_data)
         if not analysis_df.empty:
-            # 차이금액 기준으로 내림차순 정렬 (큰 값부터)
-            analysis_df = analysis_df.sort_values('차이금액', ascending=False).head(10)
-            
-            # 차이금액을 포맷팅된 문자열로 변환
-            analysis_df['차이금액'] = analysis_df['차이금액'].apply(lambda x: f"{x:,.0f}")
+            # 차이금액 기준으로 정렬 (숫자로 변환하여 정렬)
+            analysis_df['차이금액_숫자'] = analysis_df['차이금액'].str.replace(',', '').astype(float)
+            analysis_df = analysis_df.sort_values('차이금액_숫자', ascending=False).head(10)
+            analysis_df = analysis_df.drop('차이금액_숫자', axis=1)
             
             # 표 스타일링
             st.markdown('<div class="data-table">', unsafe_allow_html=True)
@@ -1356,13 +1386,16 @@ def display_style_analysis(week_data, comparison_data, period_type):
             if period_type == "주간":
                 prev_amount = prev_week_sales.get(style_code, 0)
                 difference = style_info['판매금액'] - prev_amount
+                # 증감액에 이모지 추가
+                change_emoji = "▲" if difference > 0 else "▼" if difference < 0 else "→"
+                
                 analysis_data.append({
                     '스타일코드': style_info['스타일코드'],
                     '스타일명': style_info['스타일명'],
                     '소비자가': f"{float(str(style_info['소비자가']).replace(',', '')):,.0f}",
                     '판매금액': f"{style_info['판매금액']:,.0f}",
                     '전주판매금액': f"{prev_amount:,.0f}",
-                    '증감액': f"{difference:,.0f}"
+                    '증감액': f"{change_emoji} {difference:,.0f}"
                 })
             else:
                 analysis_data.append({
@@ -1765,159 +1798,7 @@ def display_voc_summary(voc_summaries):
                 st.info("요청사항 없음")
             st.markdown("---")
 
-def get_openai_client():
-    """OpenAI 클라이언트를 생성합니다."""
-    # 환경변수에서 API 키 가져오기 (최우선)
-    api_key = os.getenv('OPENAI_API_KEY')
-    
-    # Streamlit secrets에서 API 키 가져오기 (두 번째 우선순위)
-    if not api_key:
-        try:
-            api_key = st.secrets["openai"]["api_key"]
-        except:
-            pass
-    
-    # 직접 API 키 설정 (마지막 옵션)
-    if not api_key:
-        api_key = "YOUR_OPENAI_API_KEY_HERE"
-    
-    if not api_key or api_key == "":
-        return None
-    
-    try:
-        return OpenAI(api_key=api_key)
-    except Exception as e:
-        st.error(f"OpenAI 클라이언트 생성 실패: {str(e)}")
-        return None
 
-def generate_comprehensive_analysis(current_metrics, prev_metrics, last_year_metrics):
-    """데이터 기반 종합 분석을 생성합니다."""
-    st.markdown('<div class="ai-section">', unsafe_allow_html=True)
-    st.markdown('<h2 style="color: white; text-align: center; margin-bottom: 2rem;">📊 종합 분석 및 제안</h2>', unsafe_allow_html=True)
-    
-    try:
-        # 1. 핵심 인사이트
-        st.markdown("### 🔍 핵심 인사이트")
-        
-        # 매출 분석
-        if prev_metrics:
-            sales_change = current_metrics['avg_sales'] - prev_metrics['avg_sales']
-            sales_change_pct = (sales_change / prev_metrics['avg_sales'] * 100) if prev_metrics['avg_sales'] > 0 else 0
-            
-            if sales_change_pct > 5:
-                st.success(f"✅ 매출이 전주 대비 {sales_change_pct:+.1f}% 증가하여 긍정적인 성장세를 보이고 있습니다.")
-            elif sales_change_pct < -5:
-                st.warning(f"⚠️ 매출이 전주 대비 {sales_change_pct:+.1f}% 감소하여 주의가 필요합니다.")
-            else:
-                st.info(f"📊 매출이 전주 대비 {sales_change_pct:+.1f}%로 안정적인 수준을 유지하고 있습니다.")
-        
-        # 입객수 분석
-        if prev_metrics:
-            footfall_change = current_metrics['avg_footfall'] - prev_metrics['avg_footfall']
-            footfall_change_pct = (footfall_change / prev_metrics['avg_footfall'] * 100) if prev_metrics['avg_footfall'] > 0 else 0
-            
-            if footfall_change_pct > 10:
-                st.success(f"✅ 입객수가 전주 대비 {footfall_change_pct:+.1f}% 증가하여 고객 유입이 활발합니다.")
-            elif footfall_change_pct < -10:
-                st.warning(f"⚠️ 입객수가 전주 대비 {footfall_change_pct:+.1f}% 감소하여 고객 유입 개선이 필요합니다.")
-            else:
-                st.info(f"📊 입객수가 전주 대비 {footfall_change_pct:+.1f}%로 안정적인 수준입니다.")
-        
-        # 전환율 분석
-        conversion_rate = current_metrics['conversion_rate']
-        if conversion_rate > 15:
-            st.success(f"✅ 전환율 {conversion_rate:.1f}%로 우수한 수준입니다.")
-        elif conversion_rate < 10:
-            st.warning(f"⚠️ 전환율 {conversion_rate:.1f}%로 개선이 필요합니다.")
-        else:
-            st.info(f"📊 전환율 {conversion_rate:.1f}%로 보통 수준입니다.")
-        
-        # 2. 성과 분석
-        st.markdown("### 📈 성과 분석")
-        
-        col1, col2, col3 = st.columns(3)
-        with col1:
-            st.metric("평균 매출", f"{current_metrics['avg_sales']:,.0f}원")
-        with col2:
-            st.metric("평균 입객수", f"{current_metrics['avg_footfall']:,.0f}명")
-        with col3:
-            st.metric("전환율", f"{conversion_rate:.1f}%")
-        
-        # 3. 트렌드 분석
-        st.markdown("### 📊 트렌드 분석")
-        
-        if prev_metrics and last_year_metrics:
-            # 전주 대비
-            sales_change_week = current_metrics['avg_sales'] - prev_metrics['avg_sales']
-            footfall_change_week = current_metrics['avg_footfall'] - prev_metrics['avg_footfall']
-            
-            # 전년 대비
-            sales_change_year = current_metrics['avg_sales'] - last_year_metrics['avg_sales']
-            footfall_change_year = current_metrics['avg_footfall'] - last_year_metrics['avg_footfall']
-            
-            st.write(f"**전주 대비:** 매출 {sales_change_week:+,.0f}원, 입객수 {footfall_change_week:+,.0f}명")
-            st.write(f"**전년 대비:** 매출 {sales_change_year:+,.0f}원, 입객수 {footfall_change_year:+,.0f}명")
-        
-        # 4. 개선 권장사항
-        st.markdown("### 💡 개선 권장사항")
-        
-        recommendations = []
-        
-        # 전환율 기반 권장사항
-        if conversion_rate < 10:
-            recommendations.append("• **전환율 개선**: 고객 상담 서비스 강화 및 상품 진열 개선")
-        elif conversion_rate > 15:
-            recommendations.append("• **전환율 유지**: 현재 우수한 전환율을 유지하기 위한 고객 서비스 지속")
-        
-        # 입객수 기반 권장사항
-        if prev_metrics:
-            footfall_change_pct = (footfall_change / prev_metrics['avg_footfall'] * 100) if prev_metrics['avg_footfall'] > 0 else 0
-            if footfall_change_pct < -10:
-                recommendations.append("• **고객 유입 증대**: 마케팅 활동 강화 및 이벤트 기획")
-            elif footfall_change_pct > 10:
-                recommendations.append("• **고객 유입 유지**: 현재 좋은 고객 유입을 유지하기 위한 서비스 품질 관리")
-        
-        # 기온 기반 권장사항
-        avg_temp = current_metrics['avg_temperature']
-        if avg_temp > 25:
-            recommendations.append("• **여름철 대응**: 냉방 시설 점검 및 시원한 쇼핑 환경 조성")
-        elif avg_temp < 5:
-            recommendations.append("• **겨울철 대응**: 난방 시설 점검 및 따뜻한 쇼핑 환경 조성")
-        
-        # 객단가 기반 권장사항
-        avg_price = current_metrics['avg_price']
-        if avg_price < 50000:
-            recommendations.append("• **객단가 향상**: 고가 상품 추천 및 번들 상품 기획")
-        
-        if recommendations:
-            for rec in recommendations:
-                st.write(rec)
-        else:
-            st.info("현재 성과가 양호하여 특별한 개선사항이 없습니다.")
-        
-        # 5. 리스크 요소
-        st.markdown("### ⚠️ 주의사항")
-        
-        risks = []
-        
-        if conversion_rate < 8:
-            risks.append("• **낮은 전환율**: 고객 만족도 조사 및 서비스 개선 필요")
-        
-        if prev_metrics:
-            sales_change_pct = (sales_change / prev_metrics['avg_sales'] * 100) if prev_metrics['avg_sales'] > 0 else 0
-            if sales_change_pct < -15:
-                risks.append("• **매출 급감**: 원인 분석 및 긴급 대응 방안 수립 필요")
-        
-        if risks:
-            for risk in risks:
-                st.write(risk)
-        else:
-            st.success("현재 특별한 리스크 요소가 없습니다.")
-        
-    except Exception as e:
-        st.error(f"분석 생성 중 오류: {str(e)}")
-    
-    st.markdown('</div>', unsafe_allow_html=True)
 
 def main():
     # 메인 헤더
@@ -2009,7 +1890,6 @@ def main():
     
     # 6. Sales VOC 요약
     st.markdown("---")
-    st.markdown('<div class="section-header">📊 Sales VOC 요약</div>', unsafe_allow_html=True)
     
     # VOC 데이터 필터링 및 요약
     if not voc_data.empty:
@@ -2022,12 +1902,6 @@ def main():
     else:
         st.warning("VOC 데이터를 로드할 수 없습니다.")
     
-    # 7. 종합 분석
-    st.markdown("---")
-    st.markdown('<div class="section-header">📊 종합 분석 및 제안</div>', unsafe_allow_html=True)
-    
-    if st.button("📊 종합 분석 실행", key=f"comprehensive_analysis_{selected_week}"):
-        generate_comprehensive_analysis(current_metrics, prev_metrics, last_year_metrics)
 
 if __name__ == "__main__":
     main()
